@@ -1,0 +1,69 @@
+{
+  "counts": {
+    "records": 100000,
+    "entities": 100000,
+    "cues": 304000,
+    "cue_attestations": 347430,
+    "posting": 5098232,
+    "assoc_counts": 226900,
+    "verified_records": 100000
+  },
+  "quick_check": [
+    [
+      "ok"
+    ]
+  ],
+  "quick_check_sec": 0.9550872999971034,
+  "strict_status": {
+    "absent_alias_unknown": 30,
+    "unknown_ID_unknown": 30,
+    "ambiguous_alias_ambiguous": 100,
+    "two_source_visible": 26,
+    "two_source_expected": 26
+  },
+  "broad": [
+    {
+      "query": "component specimen",
+      "latency_ms": 2120.751,
+      "status": "evidence",
+      "records": [
+        "r0000000",
+        "r0000001",
+        "r0000002",
+        "r0000003"
+      ],
+      "rss_mib": 33.074,
+      "peak_rss_mib": 226.328
+    },
+    {
+      "query": "synthetic mark",
+      "latency_ms": 1548.984,
+      "status": "evidence",
+      "records": [
+        "r0000000",
+        "r0000001",
+        "r0000002",
+        "r0000003"
+      ],
+      "rss_mib": 36.555,
+      "peak_rss_mib": 226.328
+    },
+    {
+      "query": "component specimen",
+      "latency_ms": 2078.195,
+      "status": "evidence",
+      "records": [
+        "r0000000",
+        "r0000001",
+        "r0000002",
+        "r0000003"
+      ],
+      "rss_mib": 41.055,
+      "peak_rss_mib": 226.504
+    }
+  ],
+  "memory": {
+    "rss_mib": 34.906,
+    "peak_rss_mib": 226.504
+  }
+}

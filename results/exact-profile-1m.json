@@ -1,0 +1,62 @@
+{
+  "global_active_count": {
+    "plan": [
+      [
+        3,
+        0,
+        212,
+        "SCAN records USING COVERING INDEX record_section"
+      ]
+    ],
+    "median_ms": 35.46970000024885,
+    "rows": 1
+  },
+  "exact_entity_lookup": {
+    "plan": [
+      [
+        4,
+        0,
+        56,
+        "SEARCH p USING COVERING INDEX sqlite_autoindex_posting_1 (feature=?)"
+      ],
+      [
+        10,
+        0,
+        46,
+        "SEARCH r USING INDEX sqlite_autoindex_records_1 (id=?)"
+      ]
+    ],
+    "median_ms": 0.0035000048228539526,
+    "rows": 1
+  },
+  "restricted_postings": {
+    "plan": [
+      [
+        4,
+        0,
+        46,
+        "SEARCH r USING INDEX sqlite_autoindex_records_1 (id=?)"
+      ],
+      [
+        12,
+        0,
+        62,
+        "SEARCH p USING COVERING INDEX sqlite_autoindex_posting_1 (feature=? AND id=?)"
+      ]
+    ],
+    "median_ms": 0.012600008631125093,
+    "rows": 9
+  },
+  "sections_by_features": {
+    "plan": [
+      [
+        2,
+        0,
+        216,
+        "SCAN assoc"
+      ]
+    ],
+    "median_ms": 69.56984999851556,
+    "rows": 709
+  }
+}

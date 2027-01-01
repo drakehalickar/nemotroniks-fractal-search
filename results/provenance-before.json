@@ -1,0 +1,362 @@
+{
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "graph": {
+    "seed": 88421,
+    "nodes": 6056,
+    "edges": 4956,
+    "build_sec": 0.1224787999963155,
+    "mode_results": {
+      "same_source": {
+        "n": 100,
+        "relevance_target": 100,
+        "corroboration_target": null,
+        "origin_one": 0,
+        "shared_bottleneck_one": null,
+        "truncated": 0,
+        "median_ms": 0.0750499966670759
+      },
+      "disjoint_two_hop": {
+        "n": 100,
+        "relevance_target": 1,
+        "corroboration_target": null,
+        "origin_one": 0,
+        "shared_bottleneck_one": null,
+        "truncated": 0,
+        "median_ms": 0.09259999933419749
+      },
+      "shared_hub": {
+        "n": 100,
+        "relevance_target": 26,
+        "corroboration_target": null,
+        "origin_one": 0,
+        "shared_bottleneck_one": null,
+        "truncated": 0,
+        "median_ms": 0.08890000026440248
+      },
+      "strong_shortcut": {
+        "n": 100,
+        "relevance_target": 100,
+        "corroboration_target": null,
+        "origin_one": 0,
+        "shared_bottleneck_one": null,
+        "truncated": 0,
+        "median_ms": 0.08999999408842996
+      }
+    },
+    "first_cases": {
+      "same_source": {
+        "relevance": [
+          {
+            "id": "same_source-000-target",
+            "label": "same_source-000-target",
+            "ref": "",
+            "source": "same_source-000-target",
+            "score": 1.0721203108189743,
+            "origins": 2,
+            "contributions": [
+              {
+                "origin": "same_source-000-a",
+                "activation": 0.494942324796337,
+                "path": [
+                  {
+                    "from": "same_source-000-a",
+                    "to": "same_source-000-target",
+                    "kind": "related",
+                    "weight": 0.761449730455903,
+                    "source": "same_source-000-atarget",
+                    "verifier": "review"
+                  }
+                ]
+              },
+              {
+                "origin": "same_source-000-b",
+                "activation": 0.5771779860226373,
+                "path": [
+                  {
+                    "from": "same_source-000-b",
+                    "to": "same_source-000-target",
+                    "kind": "related",
+                    "weight": 0.8879661323425188,
+                    "source": "same_source-000-btarget",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "disjoint_two_hop": {
+        "relevance": [
+          {
+            "id": "disjoint_two_hop-000-other",
+            "label": "disjoint_two_hop-000-other",
+            "ref": "",
+            "source": "disjoint_two_hop-000-other",
+            "score": 0.6467760398239524,
+            "origins": 1,
+            "contributions": [
+              {
+                "origin": "disjoint_two_hop-000-a",
+                "activation": 0.6467760398239524,
+                "path": [
+                  {
+                    "from": "disjoint_two_hop-000-a",
+                    "to": "disjoint_two_hop-000-other",
+                    "kind": "related",
+                    "weight": 0.995040061267619,
+                    "source": "disjoint_two_hop-000-aother",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "disjoint_two_hop-000-target",
+            "label": "disjoint_two_hop-000-target",
+            "ref": "",
+            "source": "disjoint_two_hop-000-target",
+            "score": 0.46442958111116583,
+            "origins": 2,
+            "contributions": [
+              {
+                "origin": "disjoint_two_hop-000-a",
+                "activation": 0.27521806085500117,
+                "path": [
+                  {
+                    "from": "disjoint_two_hop-000-a",
+                    "to": "disjoint_two_hop-000-x",
+                    "kind": "related",
+                    "weight": 0.8486856109700358,
+                    "source": "disjoint_two_hop-000-ax",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "disjoint_two_hop-000-x",
+                    "to": "disjoint_two_hop-000-target",
+                    "kind": "related",
+                    "weight": 0.7675441717302339,
+                    "source": "disjoint_two_hop-000-xtarget",
+                    "verifier": "review"
+                  }
+                ]
+              },
+              {
+                "origin": "disjoint_two_hop-000-b",
+                "activation": 0.18921152025616467,
+                "path": [
+                  {
+                    "from": "disjoint_two_hop-000-b",
+                    "to": "disjoint_two_hop-000-y",
+                    "kind": "related",
+                    "weight": 0.6726571651998487,
+                    "source": "disjoint_two_hop-000-by",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "disjoint_two_hop-000-y",
+                    "to": "disjoint_two_hop-000-target",
+                    "kind": "related",
+                    "weight": 0.6657743958365716,
+                    "source": "disjoint_two_hop-000-ytarget",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "shared_hub": {
+        "relevance": [
+          {
+            "id": "shared_hub-000-target",
+            "label": "shared_hub-000-target",
+            "ref": "",
+            "source": "shared_hub-000-target",
+            "score": 0.728575929576413,
+            "origins": 2,
+            "contributions": [
+              {
+                "origin": "shared_hub-000-a",
+                "activation": 0.3131448511828387,
+                "path": [
+                  {
+                    "from": "shared_hub-000-a",
+                    "to": "shared_hub-000-target",
+                    "kind": "related",
+                    "weight": 0.48176130951205953,
+                    "source": "shared_hub-000-atarget",
+                    "verifier": "review"
+                  }
+                ]
+              },
+              {
+                "origin": "shared_hub-000-b",
+                "activation": 0.41543107839357435,
+                "path": [
+                  {
+                    "from": "shared_hub-000-b",
+                    "to": "shared_hub-000-target",
+                    "kind": "related",
+                    "weight": 0.6391247359901143,
+                    "source": "shared_hub-000-btarget",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "shared_hub-000-other",
+            "label": "shared_hub-000-other",
+            "ref": "",
+            "source": "shared_hub-000-other",
+            "score": 0.6989438847550464,
+            "origins": 2,
+            "contributions": [
+              {
+                "origin": "shared_hub-000-a",
+                "activation": 0.35563644491462515,
+                "path": [
+                  {
+                    "from": "shared_hub-000-a",
+                    "to": "shared_hub-000-hub",
+                    "kind": "related",
+                    "weight": 0.9509080333140107,
+                    "source": "shared_hub-000-ahub",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "shared_hub-000-hub",
+                    "to": "shared_hub-000-other",
+                    "kind": "related",
+                    "weight": 0.8851992363058779,
+                    "source": "shared_hub-000-hubother",
+                    "verifier": "review"
+                  }
+                ]
+              },
+              {
+                "origin": "shared_hub-000-b",
+                "activation": 0.34330743984042134,
+                "path": [
+                  {
+                    "from": "shared_hub-000-b",
+                    "to": "shared_hub-000-hub",
+                    "kind": "related",
+                    "weight": 0.9179424862350436,
+                    "source": "shared_hub-000-bhub",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "shared_hub-000-hub",
+                    "to": "shared_hub-000-other",
+                    "kind": "related",
+                    "weight": 0.8851992363058779,
+                    "source": "shared_hub-000-hubother",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "strong_shortcut": {
+        "relevance": [
+          {
+            "id": "strong_shortcut-000-target",
+            "label": "strong_shortcut-000-target",
+            "ref": "",
+            "source": "strong_shortcut-000-target",
+            "score": 0.5981388273918646,
+            "origins": 1,
+            "contributions": [
+              {
+                "origin": "strong_shortcut-000-a",
+                "activation": 0.5981388273918646,
+                "path": [
+                  {
+                    "from": "strong_shortcut-000-a",
+                    "to": "strong_shortcut-000-target",
+                    "kind": "related",
+                    "weight": 0.9202135806028686,
+                    "source": "strong_shortcut-000-atarget",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "strong_shortcut-000-other",
+            "label": "strong_shortcut-000-other",
+            "ref": "",
+            "source": "strong_shortcut-000-other",
+            "score": 0.045407746160193836,
+            "origins": 2,
+            "contributions": [
+              {
+                "origin": "strong_shortcut-000-a",
+                "activation": 0.023999930093614546,
+                "path": [
+                  {
+                    "from": "strong_shortcut-000-a",
+                    "to": "strong_shortcut-000-x",
+                    "kind": "related",
+                    "weight": 0.23653266443708823,
+                    "source": "strong_shortcut-000-ax",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "strong_shortcut-000-x",
+                    "to": "strong_shortcut-000-other",
+                    "kind": "related",
+                    "weight": 0.2401552800502053,
+                    "source": "strong_shortcut-000-xother",
+                    "verifier": "review"
+                  }
+                ]
+              },
+              {
+                "origin": "strong_shortcut-000-b",
+                "activation": 0.02140781606657929,
+                "path": [
+                  {
+                    "from": "strong_shortcut-000-b",
+                    "to": "strong_shortcut-000-y",
+                    "kind": "related",
+                    "weight": 0.2412106552214237,
+                    "source": "strong_shortcut-000-by",
+                    "verifier": "review"
+                  },
+                  {
+                    "from": "strong_shortcut-000-y",
+                    "to": "strong_shortcut-000-other",
+                    "kind": "related",
+                    "weight": 0.2100628062774414,
+                    "source": "strong_shortcut-000-yother",
+                    "verifier": "review"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "associations": {
+    "entities": 20240,
+    "cues": 61200,
+    "build_sec": 0.7750534000078915,
+    "ambiguous": 120,
+    "intersection_correct": 120,
+    "intersection_wrong": 0,
+    "two_sources_visible": 0,
+    "queries": 240,
+    "median_query_ms": 0.9659500065026805
+  }
+}

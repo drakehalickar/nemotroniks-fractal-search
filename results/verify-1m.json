@@ -1,0 +1,29 @@
+{
+  "counts": {
+    "records": 1000000,
+    "entities": 100000,
+    "cues": 304000,
+    "cue_attestations": 347430,
+    "posting": 20390330,
+    "assoc_counts": 1127919,
+    "verified_records": 1000000
+  },
+  "quick_check": [
+    [
+      "ok"
+    ]
+  ],
+  "quick_check_sec": 3.3579828000074485,
+  "strict_status": {
+    "absent_alias_unknown": 30,
+    "unknown_ID_unknown": 30,
+    "ambiguous_alias_ambiguous": 100,
+    "two_source_visible": 26,
+    "two_source_expected": 26
+  },
+  "broad": [],
+  "memory": {
+    "rss_mib": 21.125,
+    "peak_rss_mib": 27.348
+  }
+}
