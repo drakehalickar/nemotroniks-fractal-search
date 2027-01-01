@@ -1,0 +1,42 @@
+{
+  "build": {
+    "record_count": 3000,
+    "association_entities": 3000,
+    "complete": true,
+    "build_sec": 6.315099800005555,
+    "after_checkpoint": {
+      "db_mib": 16.1602,
+      "wal_mib": 0,
+      "shm_mib": 0
+    },
+    "process_memory": {
+      "rss_mib": 22.355,
+      "peak_rss_mib": 27.301
+    }
+  },
+  "verify": {
+    "counts": {
+      "records": 3000,
+      "entities": 3000,
+      "cues": 13000,
+      "cue_attestations": 14859,
+      "posting": 151881,
+      "assoc_counts": 6807,
+      "verified_records": 3000
+    },
+    "quick_check": [
+      [
+        "ok"
+      ]
+    ],
+    "quick_check_sec": 0.0363935999921523,
+    "strict_status": {
+      "absent_alias_unknown": 30,
+      "unknown_ID_unknown": 30,
+      "ambiguous_alias_ambiguous": 100,
+      "two_source_visible": 26,
+      "two_source_expected": 26
+    }
+  },
+  "catalog_and_hybrid_cli_exact": "passed"
+}

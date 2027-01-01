@@ -11,3 +11,5 @@ This source-only staging package was validated in a fresh temporary copy (no pri
 
 MANIFEST.sha256 lists each included regular file except itself. This is a content manifest, not a claim of cryptographic authenticity or production security. No external publication was performed by this staging validation.
 
+## Update validation
+238/238 tests and 610/610 SQLite connections closed in instrumented test process; 128-record CLI smoke, 3000 generated records and v2 catalog/hybrid rebuild/read, origin and snapshot controls, provenance benchmark all passed. Historical 1M timing was not rerun. This tree is an update of public source history, not a new root; tracked files only in the refreshed manifest.

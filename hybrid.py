@@ -2,10 +2,8 @@
 from __future__ import annotations
 import argparse,collections,contextlib,json,math,re,sqlite3,sys,time
 from pathlib import Path
-FORMAT="hybrid-metadata-map/v1"
-def fingerprint(path):
-    p=Path(path);s=p.stat();w=Path(str(p)+"-wal")
-    return {"size":s.st_size,"mtime_ns":s.st_mtime_ns,"wal":(w.stat().st_size,w.stat().st_mtime_ns) if w.exists() and w.stat().st_size else None}
+from snapshot_stamp import Watch,SnapshotChanged,fingerprint
+FORMAT="hybrid-metadata-map/v2"
 def ro(path):
     c=sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True);c.row_factory=sqlite3.Row;c.execute("PRAGMA query_only=1");return c
 def metadata(row):
@@ -24,9 +22,9 @@ def metadata(row):
 def build(db,folder):
     start=time.perf_counter();folder=Path(folder)
     if folder.exists():raise FileExistsError(folder)
-    folder.mkdir(parents=True);fp=fingerprint(db);index=folder/"hybrid.sqlite3"
-    with contextlib.closing(ro(db)) as src,contextlib.closing(sqlite3.connect(index)) as dst:
-        src.execute("BEGIN");dst.execute("PRAGMA journal_mode=WAL");dst.execute("PRAGMA synchronous=NORMAL");dst.execute("PRAGMA cache_size=-16384")
+    folder.mkdir(parents=True);index=folder/"hybrid.sqlite3"
+    with Watch(db) as watch,contextlib.closing(sqlite3.connect(index)) as dst:
+        fp=watch.stamp;src=watch.reader;dst.execute("PRAGMA journal_mode=WAL");dst.execute("PRAGMA synchronous=NORMAL");dst.execute("PRAGMA cache_size=-16384")
         dst.executescript("""CREATE TABLE entries(id TEXT PRIMARY KEY,entity TEXT NOT NULL,leaf TEXT NOT NULL,grp INTEGER,mark INTEGER) WITHOUT ROWID;
         CREATE TABLE cue_idx(key TEXT,entity TEXT,bucket TEXT,label TEXT,PRIMARY KEY(key,entity,bucket)) WITHOUT ROWID;""")
         with dst:
@@ -48,8 +46,7 @@ def build(db,folder):
         counts={"records":dst.execute("SELECT COUNT(*) FROM entries").fetchone()[0],"cues":dst.execute("SELECT COUNT(*) FROM cue_idx").fetchone()[0],"entities":src.execute("SELECT COUNT(*) FROM entities").fetchone()[0]}
         max_cue=src.execute("SELECT MAX(length(normal)-length(replace(normal,' ',''))+1) FROM cues").fetchone()[0]
         dst.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
-        src.rollback()
-    if fingerprint(db)!=fp:raise RuntimeError("source changed")
+        watch.check_build()
     m={"format":FORMAT,"source":fp,"nodes":nodes,"leaves":leaves,"counts":counts,"max_cue":max_cue}
     (folder/"map.json").write_text(json.dumps(m,separators=(",",":")),encoding="utf8")
     return {"build_sec":time.perf_counter()-start,"index_bytes":index.stat().st_size,"map_bytes":(folder/"map.json").stat().st_size,"nodes":len(nodes),"leaves":len(leaves),"counts":counts}
@@ -77,23 +74,31 @@ def subtract(a,b):
     return out
 
 class QueryError(Exception):pass
+class StaleQuery(QueryError):pass
 class Budget(Exception):pass
 class Search:
     def __init__(self,db,folder,mode="hybrid"):
-        self.db=Path(db);self.folder=Path(folder);self.m=json.loads((self.folder/"map.json").read_text(encoding="utf8"))
-        # JSON serializes tuples as lists; normalize source fingerprint.
-        self.source=json.loads(json.dumps(fingerprint(db)))
-        if self.m["format"]!=FORMAT or self.m["source"]!=self.source:raise QueryError("stale snapshot; rebuild")
-        # Exact metadata synopsis, derived from actual indexed leaves. None
-        # means compact records lack group/mark metadata (not an inferred value).
-        self.leaf_groups=[int(x.rsplit("-",1)[1]) if "/group-" in x else None for x in self.m["leaves"]]
-        self.node_groups={path:frozenset(g for g in self.leaf_groups[n["lo"]:n["hi"]+1] if g is not None) for path,n in self.m["nodes"].items()}
-        self.src=ro(db);self.idx=ro(self.folder/"hybrid.sqlite3");self.src.execute("BEGIN");self.idx.execute("BEGIN");self.mode=mode
-    def close(self):self.src.close();self.idx.close()
+        self.db=Path(db);self.folder=Path(folder);self.watch=None;self.idx_watch=None;self.src=None;self.idx=None
+        try:
+            self.m=json.loads((self.folder/"map.json").read_text(encoding="utf8"))
+            if self.m["format"]!=FORMAT:raise StaleQuery("format requires rebuild")
+            self.watch=Watch(db,self.m["source"]);self.source=self.watch.stamp;self.src=self.watch.reader
+            self.idx_watch=Watch(self.folder/"hybrid.sqlite3");self.idx=self.idx_watch.reader
+            self.leaf_groups=[int(x.rsplit("-",1)[1]) if "/group-" in x else None for x in self.m["leaves"]]
+            self.node_groups={path:frozenset(g for g in self.leaf_groups[n["lo"]:n["hi"]+1] if g is not None) for path,n in self.m["nodes"].items()}
+            self.mode=mode;self.check()
+        except SnapshotChanged as e:
+            self.close();raise StaleQuery(str(e)) from e
+        except BaseException:
+            self.close();raise
+    def close(self):
+        if self.watch is not None:self.watch.close();self.watch=None;self.src=None
+        if self.idx_watch is not None:self.idx_watch.close();self.idx_watch=None;self.idx=None
     def __enter__(self):return self
     def __exit__(self,*a):self.close()
     def check(self):
-        if json.loads(json.dumps(fingerprint(self.db)))!=self.source:raise QueryError("stale snapshot; rebuild")
+        try:self.watch.check();self.idx_watch.check()
+        except SnapshotChanged as e:raise StaleQuery(str(e)) from e
     def validate(self,q):
         allowed={"id","alias","paths","hint","group","mark","max_candidates","max_postings"}
         if not isinstance(q,dict) or not set(q)<=allowed or ("id" in q and "alias" in q):raise QueryError("bad query schema")
@@ -256,6 +261,8 @@ class Search:
             yield finish("candidates" if result else "unknown",candidates=sorted(result,key=lambda x:x["id"]),matched_count=len(result))
         except Budget as e:
             yield {"type":"final","status":"truncated","complete":False,"resolved":None,"reason":str(e),"routes":route,"preview_count":preview}
+        except StaleQuery as e:
+            yield {"type":"final","status":"stale","complete":False,"resolved":None,"reason":str(e),"routes":route}
         except QueryError as e:
             yield {"type":"final","status":"invalid_scope" if "hard scope" in str(e) else "unsupported","complete":False,"resolved":None,"reason":str(e),"routes":route}
 
@@ -270,5 +277,6 @@ def main():
         try:
             with Search(a.db,a.index,a.mode) as s:
                 for event in s.search(json.loads(a.query)):print(json.dumps(event,ensure_ascii=False),flush=True)
+        except StaleQuery as e:print(json.dumps({"type":"final","complete":False,"status":"stale","reason":str(e)},ensure_ascii=False),flush=True)
         except QueryError as e:print(json.dumps({"type":"final","complete":False,"status":"unsupported","reason":str(e)},ensure_ascii=False),flush=True)
 if __name__=="__main__":main()

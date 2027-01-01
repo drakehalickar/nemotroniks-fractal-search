@@ -33,11 +33,33 @@ class OriginRegression(unittest.TestCase):
     def test_group_linked_across_sources(self):
         self.seed_pair(group1="same-original",group2="same-original",source2="doc2")
         self.assertEqual(self.g.search("a b")["candidates"][0]["origins"],1)
-    def test_source_and_group_namespaced(self):
+    def test_mixed_source_and_group_collapse(self):
         self.seed_pair(group2="doc1")
         r=self.g.search("a b")["candidates"][0]
-        self.assertEqual(r["origins"],2)
-        self.assertEqual({c["origin_type"] for c in r["contributions"]},{"source","group"})
+        self.assertEqual(r["origins"],1)
+        self.assertEqual(r["contributions"][0]["origin_type"],"source")
+        self.assertEqual(len(r["contributions"][0]["origin_members"]),2)
+    def test_namespace_collision_across_distinct_sources(self):
+        self.seed_pair(group2="doc1",source2="doc2")
+        self.assertEqual(self.g.search("a b")["candidates"][0]["origins"],2)
+    def test_transitive_mixed_across_sources(self):
+        for n,s,g in [("a","doc1",""),("b","doc1","g1"),("c","doc2","g1"),("d","doc2",""),("e","doc2","g2")]:node(self.g,n,s,g)
+        node(self.g,"target",source="target",kind="section")
+        for n in "abcde":edge(self.g,n,"target")
+        a=self.g.spread([{"node":n} for n in "abcde"])["candidates"][0]
+        b=self.g.spread([{"node":n} for n in "edcba"])["candidates"][0]
+        self.assertEqual(a,b);self.assertEqual(a["origins"],1);self.assertAlmostEqual(a["score"],.65)
+        self.assertEqual(len(a["contributions"][0]["origin_members"]),5)
+    def test_explicit_distinct_without_blank_seed(self):
+        for n,g in [("a","g1"),("b","g2")]:node(self.g,n,"doc1",g)
+        node(self.g,"metadata","doc1","")
+        node(self.g,"target","doc1",kind="section")
+        edge(self.g,"a","target");edge(self.g,"b","target")
+        self.assertEqual(self.g.search("a b")["candidates"][0]["origins"],2)
+    def test_duplicate_seed_strength_is_max_not_sum(self):
+        self.seed_pair(group2="explicit")
+        r=self.g.spread([{"node":"a","strength":.4},{"node":"a","strength":.9},{"node":"b","strength":.5}])["candidates"][0]
+        self.assertEqual(r["origins"],1);self.assertAlmostEqual(r["score"],.9*.65)
     def test_blank_group_normalized(self):
         self.seed_pair(group2="  ")
         self.assertEqual(self.g.search("a b")["candidates"][0]["origins"],1)
@@ -84,7 +106,7 @@ class OriginRegression(unittest.TestCase):
             self.assertEqual(g.search("a b")["candidates"][0]["origins"],1)
             node(g,"c",group="c");edge(g,"c","target");g.db.close()
             g=WaveGraph(db)
-            try:self.assertEqual(g.search("a c")["candidates"][0]["origins"],2)
+            try:self.assertEqual(g.search("a c")["candidates"][0]["origins"],1)
             finally:g.db.close()
 class AttestationRegression(unittest.TestCase):
     def setUp(self):

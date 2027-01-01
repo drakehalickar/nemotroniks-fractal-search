@@ -8,16 +8,12 @@ import argparse, collections, json, math, re, sqlite3, sys, time, zlib
 from contextlib import closing
 from pathlib import Path
 
-FORMAT="binary-catalog/v1"
+from snapshot_stamp import Watch, SnapshotChanged, fingerprint
+FORMAT="binary-catalog/v2"
 class Budget(Exception):pass
 class Stale(Exception):pass
 
-def source_fingerprint(db):
-    db=Path(db);s=db.stat();w=Path(str(db)+"-wal")
-    wal=None
-    if w.exists() and w.stat().st_size:
-        t=w.stat();wal=[t.st_size,t.st_mtime_ns]
-    return {"size":s.st_size,"mtime_ns":s.st_mtime_ns,"wal":wal}
+def source_fingerprint(db):return fingerprint(db)
 
 def open_source(db):
     c=sqlite3.connect(Path(db).resolve().as_uri()+"?mode=ro",uri=True)
@@ -67,9 +63,9 @@ def build(db,out,limit,page_keys=512):
     if type(limit)!=int or not 1<=limit<=1000000 or not 1<=page_keys<=4096:raise ValueError("bad limits")
     out=Path(out)
     if out.exists():raise FileExistsError(out)
-    out.mkdir(parents=True);fp=source_fingerprint(db);start=time.perf_counter()
-    with closing(open_source(db)) as c:
-        c.execute("BEGIN")
+    out.mkdir(parents=True);start=time.perf_counter()
+    with Watch(db) as watch:
+        fp=watch.stamp;c=watch.reader
         # Source fixture uses contiguous rNNNNNNN IDs and ASCII entity keys.
         # Subset is a logical prefix of the frozen 1M database, not a 100k copy.
         end=f"r{limit:07}"
@@ -82,8 +78,7 @@ def build(db,out,limit,page_keys=512):
             rows=((r["normal"],[r["entity"],r["bucket"],r["label"]]) for r in c.execute("SELECT normal,entity,bucket,label FROM cues WHERE entity<? ORDER BY normal,entity,bucket",(end,)))
             aliases=_write_tree(rows,f,page_keys)
         alias_count=c.execute("SELECT COUNT(*) FROM entities WHERE id<?",(end,)).fetchone()[0]
-        c.rollback()
-    if source_fingerprint(db)!=fp:raise Stale("source changed during build")
+        watch.check_build()
     manifest={"format":FORMAT,"source":fp,"limit":limit,"entity_count":alias_count,"page_keys":page_keys,"ids":ids,"aliases":aliases}
     (out/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,separators=(",",":")),encoding="utf8")
     return {"limit":limit,"entities":alias_count,"build_sec":time.perf_counter()-start,"manifest_bytes":(out/"manifest.json").stat().st_size,"pages_bytes":(out/"pages.bin").stat().st_size,"trees":{k:{x:(len(manifest[k][x]) if x in ("nodes","leaves") else manifest[k][x]) for x in ("keys","postings","nodes","leaves","max_leaf_raw")} for k in ("ids","aliases")}}
@@ -91,26 +86,38 @@ def build(db,out,limit,page_keys=512):
 def build_sql_alias(db,path,limit):
     path=Path(path)
     if path.exists():raise FileExistsError(path)
-    start=time.perf_counter();fp=source_fingerprint(db);src=open_source(db);dst=sqlite3.connect(path)
-    try:
+    start=time.perf_counter()
+    with Watch(db) as watch,closing(sqlite3.connect(path)) as dst:
+        src=watch.reader;fp=watch.stamp
         dst.execute("PRAGMA journal_mode=WAL");dst.execute("PRAGMA synchronous=NORMAL")
         dst.execute("CREATE TABLE cue_idx(key TEXT NOT NULL,entity TEXT NOT NULL,bucket TEXT NOT NULL,label TEXT NOT NULL,PRIMARY KEY(key,entity,bucket)) WITHOUT ROWID")
-        with dst:dst.executemany("INSERT INTO cue_idx VALUES (?,?,?,?)",src.execute("SELECT normal,entity,bucket,label FROM cues WHERE entity<?",(f"r{limit:07}",)))
+        dst.execute("CREATE TABLE source_meta(stamp TEXT NOT NULL)")
+        with dst:
+            dst.executemany("INSERT INTO cue_idx VALUES (?,?,?,?)",src.execute("SELECT normal,entity,bucket,label FROM cues WHERE entity<?",(f"r{limit:07}",)))
+            dst.execute("INSERT INTO source_meta VALUES (?)",(json.dumps(fp,sort_keys=True),))
         dst.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
-    finally:dst.close();src.close()
-    if source_fingerprint(db)!=fp:raise Stale("source changed during SQL build")
+        watch.check_build()
     return {"build_sec":time.perf_counter()-start,"file_bytes":path.stat().st_size}
 
 class Reader:
     def __init__(self,db,folder):
-        self.db=Path(db);self.folder=Path(folder)
-        self.m=json.loads((self.folder/"manifest.json").read_text(encoding="utf8"))
-        if self.m["format"]!=FORMAT:raise ValueError("format mismatch")
-        self.check()
-        self.c=open_source(db);self.c.execute("BEGIN");self.f=(self.folder/"pages.bin").open("rb")
+        self.db=Path(db);self.folder=Path(folder);self.watch=None;self.f=None;self.c=None
+        try:
+            self.m=json.loads((self.folder/"manifest.json").read_text(encoding="utf8"))
+            if self.m["format"]!=FORMAT:raise Stale("format requires rebuild")
+            self.watch=Watch(db,self.m["source"]);self.c=self.watch.reader
+            self.f=(self.folder/"pages.bin").open("rb")
+            self.check()
+        except SnapshotChanged as e:
+            self.close();raise Stale(str(e)) from e
+        except BaseException:
+            self.close();raise
     def check(self):
-        if source_fingerprint(self.db)!=self.m["source"]:raise Stale("snapshot changed; explicit rebuild required")
-    def close(self):self.f.close();self.c.close()
+        try:self.watch.check()
+        except SnapshotChanged as e:raise Stale(str(e)) from e
+    def close(self):
+        if self.f is not None:self.f.close();self.f=None
+        if self.watch is not None:self.watch.close();self.watch=None;self.c=None
     def __enter__(self):return self
     def __exit__(self,*exc):self.close()
     def session(self,namespace,**limits):return Session(self,namespace,**limits)
@@ -144,11 +151,23 @@ class Session:
 class SQLReader:
     """Control: existing source B-tree exact IDs + ordinary SQL B-tree for aliases."""
     def __init__(self,db,alias_file,limit):
-        self.db=Path(db);self.fp=source_fingerprint(db);self.c=open_source(db);self.c.execute("BEGIN")
-        self.a=open_source(alias_file);self.m={"limit":limit,"entity_count":self.c.execute("SELECT COUNT(*) FROM entities WHERE id<?",(f"r{limit:07}",)).fetchone()[0],"aliases":{"max_terms":self.c.execute("SELECT MAX(length(normal)-length(replace(normal,' ',''))+1) FROM cues WHERE entity<?",(f"r{limit:07}",)).fetchone()[0] or 1}}
+        self.db=Path(db);self.watch=None;self.alias_watch=None;self.c=None;self.a=None
+        try:
+            self.alias_watch=Watch(alias_file);self.a=self.alias_watch.reader
+            stamp=json.loads(self.a.execute("SELECT stamp FROM source_meta").fetchone()[0])
+            self.watch=Watch(db,stamp);self.c=self.watch.reader
+            self.m={"limit":limit,"entity_count":self.c.execute("SELECT COUNT(*) FROM entities WHERE id<?",(f"r{limit:07}",)).fetchone()[0],"aliases":{"max_terms":self.c.execute("SELECT MAX(length(normal)-length(replace(normal,' ',''))+1) FROM cues WHERE entity<?",(f"r{limit:07}",)).fetchone()[0] or 1}}
+            self.check()
+        except SnapshotChanged as e:
+            self.close();raise Stale(str(e)) from e
+        except BaseException:
+            self.close();raise
     def check(self):
-        if source_fingerprint(self.db)!=self.fp:raise Stale("source changed")
-    def close(self):self.c.close();self.a.close()
+        try:self.watch.check();self.alias_watch.check()
+        except SnapshotChanged as e:raise Stale(str(e)) from e
+    def close(self):
+        if self.watch is not None:self.watch.close();self.watch=None;self.c=None
+        if self.alias_watch is not None:self.alias_watch.close();self.alias_watch=None;self.a=None
     def __enter__(self):return self
     def __exit__(self,*a):self.close()
     def session(self,namespace,**limits):return SQLSession(self,namespace,**limits)

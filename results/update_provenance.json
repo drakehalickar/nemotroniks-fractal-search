@@ -1,0 +1,58 @@
+{
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "graph": {
+    "seed": 88421,
+    "nodes": 6056,
+    "edges": 4956,
+    "build_sec": 0.1942626000090968,
+    "mode_results": {
+      "same_source": {
+        "n": 100,
+        "relevance_target": 100,
+        "corroboration_target": 100,
+        "origin_one": 100,
+        "shared_bottleneck_one": 0,
+        "truncated": 0,
+        "median_ms": 0.11249999806750566
+      },
+      "disjoint_two_hop": {
+        "n": 100,
+        "relevance_target": 1,
+        "corroboration_target": 100,
+        "origin_one": 0,
+        "shared_bottleneck_one": 0,
+        "truncated": 0,
+        "median_ms": 0.1327499921899289
+      },
+      "shared_hub": {
+        "n": 100,
+        "relevance_target": 26,
+        "corroboration_target": 100,
+        "origin_one": 0,
+        "shared_bottleneck_one": 100,
+        "truncated": 0,
+        "median_ms": 0.14269999519456178
+      },
+      "strong_shortcut": {
+        "n": 100,
+        "relevance_target": 100,
+        "corroboration_target": 0,
+        "origin_one": 0,
+        "shared_bottleneck_one": 0,
+        "truncated": 0,
+        "median_ms": 0.1331999956164509
+      }
+    }
+  },
+  "associations": {
+    "entities": 20240,
+    "cues": 61200,
+    "build_sec": 1.3821618999936618,
+    "ambiguous": 120,
+    "intersection_correct": 120,
+    "intersection_wrong": 0,
+    "two_sources_visible": 120,
+    "queries": 240,
+    "median_query_ms": 1.0784999903989956
+  }
+}

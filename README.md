@@ -48,7 +48,7 @@ For PowerShell, set a JSON argument variable or use the tested Python subprocess
 
 Hybrid query schema: `id` or `alias` (mutually exclusive); `paths` (explicit hard scope; unknown/incorrect hard scope is never silently relaxed); `group` and `mark` (typed synthetic metadata); `hint` (soft priority only); `max_candidates`, `max_postings`. Search only returns candidates within explicit constraints. Broad or budget-exhausted operations return truncated/incomplete, not a resolved answer. ID reads use the existing source B-tree. Cue resolution is exact closed vocabulary, not fuzzy or learned semantics. A valid hint cannot prevent search of other eligible branches.
 
-The compressed catalog is static: binary splits of sorted keys, bounded leaf/node/posting visits, distinct exact-ID and cue namespaces, zlib-compressed pages. The hybrid hierarchy derives from actual fixture metadata for rich records (section/band/section/group) and numerical ranges for compact records. Neither is a magical logarithmic algorithm for every query. Both read a frozen SQLite snapshot; a change detected in size/mtime/WAL requires an explicit rebuild. That guard is operational, not cryptographic. Source files are opened read-only. Concurrent updates, large real-world corpora, semantic paraphrases and full production authorization are untested.
+The compressed catalog is static: binary splits of sorted keys, bounded leaf/node/posting visits, distinct exact-ID and cue namespaces, zlib-compressed pages. The hybrid hierarchy derives from actual fixture metadata for rich records (section/band/section/group) and numerical ranges for compact records. Neither is a magical logarithmic algorithm for every query. Both read a pinned SQLite snapshot. The v2 format binds admission to full SHA-256 of DB/WAL; old indexes must be rebuilt. Between lookups an independent SQLite data_version monitor and cheap header/metadata checks detect ordinary committed updates. Full hashing is not done for each lookup. This is not a security certification or a guarantee against raw filesystem mutation mid-session. Source files are opened read-only. Concurrent updates, large real-world corpora, semantic paraphrases and full production authorization are untested.
 
 ## Provenance experiment
 
@@ -62,3 +62,10 @@ For the original 0.1.1 baseline, obtain the public MIT upstream repository at th
 
 MIT, see [LICENSE](LICENSE). Feedback on reproducibility, limitations and negative results is welcome.
 
+## Community review follow-up (snapshot format v2)
+A mixed-group source counting defect and a size/mtime freshness weakness have been corrected in this experimental code. If one participating seed lacks an explicit group, matching source labels connect transitively; distinct explicit groups without a connecting fallback seed remain separate. Equal spelling across unrelated namespaces is not a link. This is conservative grouping of declared provenance, not proof of physical independence.
+
+Static catalog and hybrid index formats now require a rebuild (v1 is rejected). The SQL alias control also stores its source content stamp. Full content SHA-256 at admission/build, then a pinned transaction with an independent data_version monitor and cheap checks, catches normal SQLite commits and content changes with unchanged metadata at admission. A raw out-of-band file mutation inside an admitted session is outside the guarantee; indexes are trusted artifacts. No certification or production deployment claim. The earlier 1M-scale timings are historical v1 measurements, not v2 timings. New bounded tests, overhead and limitations: [community update report](reports/COMMUNITY_UPDATE.en.md).
+
+    python benchmarks/benchmark_snapshot.py --output work/snapshot-v2.json
+    python benchmarks/benchmark_origins.py --output work/origin-v2.json

@@ -27,6 +27,39 @@ class WaveGraph:
     def _origin(row):
         group=row["origin_group"].strip()
         return ("group",group) if group else ("source",row["source"].strip())
+    @staticmethod
+    def _seed_origins(rows):
+        """Conservative connected components of *participating evidence seeds*.
+        Equal explicit groups link across sources. Equal source links when
+        either seed has no explicit group. Distinct explicit groups alone
+        remain separate; a missing-group seed can conservatively bridge them.
+        Merely having the same string in different namespaces is not a link.
+        Non-seed target metadata is not a vote or an independence witness.
+        """
+        ids=sorted(rows);parent={n:n for n in ids}
+        def find(n):
+            while parent[n]!=n:
+                parent[n]=parent[parent[n]];n=parent[n]
+            return n
+        def union(a,b):
+            a,b=find(a),find(b)
+            if a!=b:parent[max(a,b)]=min(a,b)
+        for i,a in enumerate(ids):
+            x=rows[a];sx=x["source"].strip();gx=x["origin_group"].strip()
+            for b in ids[i+1:]:
+                y=rows[b];sy=y["source"].strip();gy=y["origin_group"].strip()
+                if (gx and gx==gy) or (sx==sy and (not gx or not gy)):
+                    union(a,b)
+        comps=collections.defaultdict(list)
+        for n in ids:comps[find(n)].append(n)
+        mapping={};members={}
+        for nodes in comps.values():
+            raw=[WaveGraph._origin(rows[n]) for n in nodes]
+            # Prefer a source representative if this component contains fallback.
+            rep=min(raw,key=lambda k:(k[0]!="source",k[1]))
+            members[rep]=[{"node":n,"source":rows[n]["source"].strip(),"declared_group":rows[n]["origin_group"].strip()} for n in nodes]
+            for n in nodes:mapping[n]=rep
+        return mapping,members
     def node(self,id,label,kind,source,verifier,aliases=(),origin_group="",ref=""):
         for x in [id,label,source,verifier]:require_str(x,300)
         if kind not in KINDS or not isinstance(aliases,(list,tuple)) or len(aliases)>32:raise ValueError("bad node")
@@ -62,17 +95,19 @@ class WaveGraph:
         if not isinstance(seeds,list) or len(seeds)>16:raise ValueError("seed limit")
         if rank_by not in ("relevance","corroboration"):raise ValueError("invalid ranking mode")
         # One maximum path contribution per origin/node, NOT a sum over cyclic paths.
-        best={};paths={};states={};queue=[];seen_seeds=set()
+        best={};paths={};states={};queue=[];seed_rows={};validated=[]
         for seed in seeds:
             node=seed.get("node");strength=seed.get("strength",1.0)
             if not isinstance(node,str) or type(strength) not in (int,float) or not math.isfinite(strength) or not 0<strength<=1:raise ValueError("bad seed")
             row=self.db.execute("SELECT origin_group,source FROM graph_nodes WHERE id=?",(node,)).fetchone()
             if not row:raise ValueError("unknown seed")
-            origin=self._origin(row) # caller cannot invent duplicate independent origins
+            seed_rows[node]=row;validated.append((node,strength))
+        mapping,origin_members=self._seed_origins(seed_rows)
+        for node,strength in validated:
+            origin=mapping[node] # caller cannot invent duplicate independent origins
             key=(origin,node)
             if strength>best.get(key,0):
                 best[key]=strength;paths[key]=[];states[(origin,node,0)]=strength;heapq.heappush(queue,(-strength,0,origin,node,node,[]))
-            seen_seeds.add(node)
         visits=0;edge_scan=0;max_edges=max_visits*32;truncated=False
         while queue and visits<max_visits and not truncated:
             neg,depth,origin,node,root,path=heapq.heappop(queue);score=-neg
@@ -93,7 +128,7 @@ class WaveGraph:
         by=collections.defaultdict(list)
         for (origin,node),score in best.items():
             path=paths[(origin,node)]
-            by[node].append({"origin":origin[1],"origin_type":origin[0],"root":path[0]["from"] if path else node,"activation":score,"path":path})
+            by[node].append({"origin":origin[1],"origin_type":origin[0],"root":path[0]["from"] if path else node,"activation":score,"path":path,"origin_members":origin_members[origin]})
         result=[]
         for node,contrib in by.items():
             row=self.db.execute("SELECT * FROM graph_nodes WHERE id=?",(node,)).fetchone()
@@ -116,5 +151,5 @@ class WaveGraph:
             result.sort(key=lambda x:(-x["score"],-x["origins"],x["id"]))
         truncated=truncated or bool(queue)
         # Never label a partial search as certain. Rank results only.
-        return {"rank_by":rank_by,"status":"budget_exhausted" if truncated else "candidates" if result else "unknown","candidates":result[:top_k],"visits":visits,"edges_scanned":min(edge_scan,max_edges),"seeds":len(seen_seeds),"truncated":truncated,"ms":(time.perf_counter()-start)*1000}
+        return {"rank_by":rank_by,"status":"budget_exhausted" if truncated else "candidates" if result else "unknown","candidates":result[:top_k],"visits":visits,"edges_scanned":min(edge_scan,max_edges),"seeds":len(seed_rows),"truncated":truncated,"ms":(time.perf_counter()-start)*1000}
     def search(self,q,**kwargs):return self.spread(self.seed_query(q),**kwargs)
